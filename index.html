@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Load Balancer Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0a0c10;
+      --surface:   #111318;
+      --surface2:  #181c24;
+      --border:    rgba(255,255,255,0.07);
+      --border-hi: rgba(255,255,255,0.14);
+      --text:      #e8eaf0;
+      --muted:     #5a6070;
+      --accent:    #f0b429;
+      --accent-dim:#7a5c14;
+      --green:     #27c98f;
+      --green-dim: #0f4a34;
+      --purple:    #a78bfa;
+      --purple-dim:#3b2f6e;
+      --blue:      #60a5fa;
+      --blue-dim:  #1a3560;
+      --red:       #f87171;
+      --mono: 'IBM Plex Mono', monospace;
+      --sans: 'IBM Plex Sans', sans-serif;
+    }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 60px;
+    }
+
+    /* ── Header ── */
+    header {
+      width: 100%;
+      max-width: 900px;
+      margin-bottom: 36px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+    }
+    header h1 {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+    header h1 span { color: var(--accent); }
+    .badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 3px;
+    }
+
+    /* ── Controls ── */
+    .controls {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+    .ctrl-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+    select {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-hi);
+      border-radius: 4px;
+      padding: 7px 12px;
+      cursor: pointer;
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 28px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%235a6070'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+    }
+    select:focus { border-color: var(--accent); }
+
+    .btn {
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      padding: 7px 18px;
+      border-radius: 4px;
+      border: 1px solid var(--border-hi);
+      cursor: pointer;
+      transition: all 0.15s;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn:active { transform: scale(0.97); }
+    .btn.primary {
+      background: var(--accent);
+      color: #000;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .btn.primary:hover { background: #ffc947; border-color: #ffc947; color: #000; }
+    .btn.danger { color: var(--red); border-color: rgba(248,113,113,0.25); }
+    .btn.danger:hover { background: rgba(248,113,113,0.08); border-color: var(--red); }
+
+    .speed-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 90px;
+      height: 3px;
+      background: var(--border-hi);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px; height: 13px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+    }
+
+    /* ── Main diagram ── */
+    .diagram-wrap {
+      width: 100%;
+      max-width: 900px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 32px 24px;
+      margin-bottom: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    .diagram-wrap::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.5;
+    }
+
+    #lbsvg { display: block; width: 100%; overflow: visible; }
+
+    /* SVG node styles */
+    .node-client rect   { fill: var(--blue-dim); stroke: var(--blue); stroke-width: 1; }
+    .node-client text   { fill: var(--blue); }
+    .node-lb rect       { fill: var(--purple-dim); stroke: var(--purple); stroke-width: 1; }
+    .node-lb text       { fill: var(--purple); }
+    .node-srv rect      { fill: var(--green-dim); stroke: var(--green); stroke-width: 1; }
+    .node-srv text      { fill: var(--green); }
+    .node-srv.active rect { fill: #1a5c41; }
+    .node-srv.hot rect  { stroke: var(--accent); fill: #3a2e10; }
+    .node-srv.hot text  { fill: var(--accent); }
+    .node-srv.overloaded rect { stroke: var(--red); fill: #3a1515; }
+    .node-srv.overloaded text { fill: var(--red); }
+
+    .conn-line { stroke: var(--border-hi); stroke-width: 1; fill: none; }
+    .conn-line.active { stroke: var(--accent); stroke-width: 1.5; opacity: 0.7; }
+
+    /* Packet animation */
+    @keyframes fadeIn  { from { opacity:0; transform: scale(0.3); } to { opacity:1; transform: scale(1); } }
+    @keyframes fadeOut { from { opacity:1; transform: scale(1); } to { opacity:0; transform: scale(0.3); } }
+    @keyframes nodePop { 0%,100% { r:7 } 50% { r:10 } }
+
+    /* ── Stats grid ── */
+    .stats-grid {
+      width: 100%;
+      max-width: 900px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px 16px;
+    }
+    .stat-card .slabel {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .stat-card .sval {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1;
+    }
+    .stat-card .sval.accent { color: var(--accent); }
+    .stat-card .sval.green  { color: var(--green); }
+
+    /* ── Server detail panel ── */
+    .server-grid {
+      width: 100%;
+      max-width: 900px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .srv-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px;
+      transition: border-color 0.2s;
+    }
+    .srv-card.active { border-color: var(--green); }
+    .srv-card.hot    { border-color: var(--accent); }
+    .srv-card.overloaded { border-color: var(--red); }
+    .srv-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .srv-name {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .srv-status {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+    .srv-status.ok   { background: var(--green-dim); color: var(--green); }
+    .srv-status.busy { background: var(--accent-dim); color: var(--accent); }
+    .srv-status.over { background: rgba(248,113,113,0.15); color: var(--red); }
+
+    .bar-wrap { margin-bottom: 10px; }
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .bar-track {
+      height: 4px;
+      background: var(--border-hi);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: var(--green);
+      transition: width 0.4s ease, background 0.3s;
+    }
+    .bar-fill.busy { background: var(--accent); }
+    .bar-fill.over { background: var(--red); }
+
+    .srv-metric {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      margin-top: 4px;
+    }
+    .srv-metric span { color: var(--text); }
+
+    /* ── Log panel ── */
+    .log-wrap {
+      width: 100%;
+      max-width: 900px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .log-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .log-title {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .log-body {
+      max-height: 160px;
+      overflow-y: auto;
+      padding: 8px 0;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .log-body::-webkit-scrollbar { width: 4px; }
+    .log-body::-webkit-scrollbar-track { background: transparent; }
+    .log-body::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 2px; }
+    .log-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 16px;
+      border-left: 2px solid transparent;
+      animation: slideIn 0.2s ease;
+    }
+    @keyframes slideIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+    .log-row:hover { background: var(--surface2); }
+    .log-row.to-a { border-left-color: #22c55e; }
+    .log-row.to-b { border-left-color: #3b82f6; }
+    .log-row.to-c { border-left-color: #a855f7; }
+    .log-ts  { color: var(--muted); min-width: 56px; }
+    .log-req { color: var(--text); flex: 1; }
+    .log-srv { font-weight: 500; min-width: 64px; text-align: right; }
+    .log-srv.a { color: #22c55e; }
+    .log-srv.b { color: #60a5fa; }
+    .log-srv.c { color: #c084fc; }
+
+    /* ── Algo description ── */
+    .algo-info {
+      width: 100%;
+      max-width: 900px;
+      margin-bottom: 16px;
+      padding: 10px 16px;
+      background: rgba(167,139,250,0.06);
+      border: 1px solid var(--purple-dim);
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .algo-info b { color: var(--purple); font-weight: 500; }
+
+    @media (max-width: 620px) {
+      .stats-grid { grid-template-columns: repeat(2,1fr); }
+      .server-grid { grid-template-columns: 1fr; }
+      .speed-wrap { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Load Balancer <span>Simulator</span></h1>
+  <span class="badge">HAProxy · v2.0</span>
+</header>
+
+<!-- Controls -->
+<div class="controls">
+  <span class="ctrl-label">Algorithm</span>
+  <select id="algo" onchange="onAlgoChange()">
+    <option value="rr">Round Robin</option>
+    <option value="random">Random</option>
+    <option value="least">Least Connections</option>
+    <option value="weighted">Weighted RR</option>
+  </select>
+  <button class="btn primary" onclick="sendBurst(1)">Send Request</button>
+  <button class="btn" onclick="sendBurst(5)">Burst ×5</button>
+  <button class="btn" onclick="sendBurst(20)">Burst ×20</button>
+  <button class="btn danger" onclick="resetAll()">Reset</button>
+  <div class="speed-wrap">
+    <span class="ctrl-label">Speed</span>
+    <input type="range" id="speed" min="1" max="5" value="3" />
+    <span class="ctrl-label" id="speed-lbl">3×</span>
+  </div>
+</div>
+
+<!-- Algo description -->
+<div class="algo-info" id="algo-info">
+  <b>Round Robin</b> — Distributes requests sequentially across all servers. Each server receives an equal share over time regardless of load.
+</div>
+
+<!-- SVG Diagram -->
+<div class="diagram-wrap">
+  <svg id="lbsvg" viewBox="0 0 860 200">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+        <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+      <filter id="glow">
+        <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+        <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+
+    <!-- Connection lines -->
+    <line id="cl-line" class="conn-line" x1="178" y1="100" x2="320" y2="100" marker-end="url(#arr)"/>
+    <line id="ls0-line" class="conn-line" x1="470" y1="100" x2="600" y2="36"  marker-end="url(#arr)"/>
+    <line id="ls1-line" class="conn-line" x1="470" y1="100" x2="600" y2="100" marker-end="url(#arr)"/>
+    <line id="ls2-line" class="conn-line" x1="470" y1="100" x2="600" y2="164" marker-end="url(#arr)"/>
+
+    <!-- Client -->
+    <g class="node-client">
+      <rect x="20" y="68" width="158" height="64" rx="6"/>
+      <text font-family="'IBM Plex Mono',monospace" font-size="13" font-weight="500" x="99" y="94" text-anchor="middle">CLIENT</text>
+      <text font-family="'IBM Plex Mono',monospace" font-size="10" x="99" y="112" text-anchor="middle" opacity="0.6">HTTP requests</text>
+    </g>
+
+    <!-- Load Balancer -->
+    <g class="node-lb">
+      <rect x="324" y="60" width="142" height="80" rx="6"/>
+      <text font-family="'IBM Plex Mono',monospace" font-size="13" font-weight="500" x="395" y="92" text-anchor="middle">HAPROXY</text>
+      <text font-family="'IBM Plex Mono',monospace" font-size="10" x="395" y="108" text-anchor="middle" opacity="0.6">load balancer</text>
+      <text font-family="'IBM Plex Mono',monospace" font-size="10" x="395" y="124" text-anchor="middle" opacity="0.5" id="lb-algo-label">round-robin</text>
+    </g>
+
+    <!-- Server A -->
+    <g class="node-srv" id="svgn-0">
+      <rect x="604" y="10" width="148" height="52" rx="6"/>
+      <text font-family="'IBM Plex Mono',monospace" font-size="12" font-weight="500" x="678" y="32" text-anchor="middle">SERVER A</text>
+      <text font-family="'IBM Plex Mono',monospace" font-size="10" x="678" y="50" text-anchor="middle" opacity="0.6">reqs: <tspan id="svc0">0</tspan></text>
+    </g>
+
+    <!-- Server B -->
+    <g class="node-srv" id="svgn-1">
+      <rect x="604" y="74" width="148" height="52" rx="6"/>
+      <text font-family="'IBM Plex Mono',monospace" font-size="12" font-weight="500" x="678" y="96" text-anchor="middle">SERVER B</text>
+      <text font-family="'IBM Plex Mono',monospace" font-size="10" x="678" y="114" text-anchor="middle" opacity="0.6">reqs: <tspan id="svc1">0</tspan></text>
+    </g>
+
+    <!-- Server C -->
+    <g class="node-srv" id="svgn-2">
+      <rect x="604" y="138" width="148" height="52" rx="6"/>
+      <text font-family="'IBM Plex Mono',monospace" font-size="12" font-weight="500" x="678" y="160" text-anchor="middle">SERVER C</text>
+      <text font-family="'IBM Plex Mono',monospace" font-size="10" x="678" y="178" text-anchor="middle" opacity="0.6">reqs: <tspan id="svc2">0</tspan></text>
+    </g>
+
+    <!-- Animated packet -->
+    <circle id="pkt" cx="-50" cy="-50" r="7" fill="#f0b429" opacity="0" filter="url(#glow)"/>
+  </svg>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="slabel">Total Requests</div>
+    <div class="sval accent" id="st-total">0</div>
+  </div>
+  <div class="stat-card">
+    <div class="slabel">Last Routed To</div>
+    <div class="sval" id="st-last">—</div>
+  </div>
+  <div class="stat-card">
+    <div class="slabel">Distribution</div>
+    <div class="sval green" id="st-dist">—</div>
+  </div>
+  <div class="stat-card">
+    <div class="slabel">Next Server (RR)</div>
+    <div class="sval" id="st-next">A</div>
+  </div>
+</div>
+
+<!-- Server detail cards -->
+<div class="server-grid">
+  <div class="srv-card" id="card-0">
+    <div class="srv-card-header">
+      <span class="srv-name">Server A</span>
+      <span class="srv-status ok" id="sts-0">ONLINE</span>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label"><span>Load</span><span id="pct-0">0%</span></div>
+      <div class="bar-track"><div class="bar-fill" id="bar-0" style="width:0%"></div></div>
+    </div>
+    <div class="srv-metric">Requests <span id="req-0">0</span></div>
+    <div class="srv-metric">Share <span id="share-0">—</span></div>
+    <div class="srv-metric">Weight <span id="wt-0">1×</span></div>
+  </div>
+  <div class="srv-card" id="card-1">
+    <div class="srv-card-header">
+      <span class="srv-name">Server B</span>
+      <span class="srv-status ok" id="sts-1">ONLINE</span>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label"><span>Load</span><span id="pct-1">0%</span></div>
+      <div class="bar-track"><div class="bar-fill" id="bar-1" style="width:0%"></div></div>
+    </div>
+    <div class="srv-metric">Requests <span id="req-1">0</span></div>
+    <div class="srv-metric">Share <span id="share-1">—</span></div>
+    <div class="srv-metric">Weight <span id="wt-1">1×</span></div>
+  </div>
+  <div class="srv-card" id="card-2">
+    <div class="srv-card-header">
+      <span class="srv-name">Server C</span>
+      <span class="srv-status ok" id="sts-2">ONLINE</span>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label"><span>Load</span><span id="pct-2">0%</span></div>
+      <div class="bar-track"><div class="bar-fill" id="bar-2" style="width:0%"></div></div>
+    </div>
+    <div class="srv-metric">Requests <span id="req-2">0</span></div>
+    <div class="srv-metric">Share <span id="share-2">—</span></div>
+    <div class="srv-metric">Weight <span id="wt-2">2×</span></div>
+  </div>
+</div>
+
+<!-- Log -->
+<div class="log-wrap">
+  <div class="log-header">
+    <span class="log-title">Request Log</span>
+    <button class="btn" style="padding:3px 10px;font-size:10px" onclick="clearLog()">Clear</button>
+  </div>
+  <div class="log-body" id="log-body">
+    <div class="log-row" style="border-left-color:var(--muted)">
+      <span class="log-ts">00:00:00</span>
+      <span class="log-req">Simulator ready. Send a request to begin.</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── State ──
+  const counts  = [0, 0, 0];
+  const weights = [1, 1, 2];   // for weighted RR: A=1, B=1, C=2
+  let rrIdx     = 0;
+  let wrrIdx    = 0;
+  let wrrCount  = 0;
+  let total     = 0;
+  let busy      = false;
+  let reqId     = 0;
+
+  const srvNames  = ['A', 'B', 'C'];
+  const srvYCenters = [36, 100, 164]; // SVG y-centers for each server
+
+  // ── Helpers ──
+  function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  function speedMs() {
+    const v = parseInt(document.getElementById('speed').value);
+    return Math.round(600 / v);
+  }
+
+  function ts() {
+    const d = new Date();
+    return [d.getHours(), d.getMinutes(), d.getSeconds()]
+      .map(n => String(n).padStart(2, '0')).join(':');
+  }
+
+  // ── Algorithm ──
+  function pickServer() {
+    const algo = document.getElementById('algo').value;
+    if (algo === 'rr') {
+      const s = rrIdx; rrIdx = (rrIdx + 1) % 3; return s;
+    }
+    if (algo === 'random') {
+      return Math.floor(Math.random() * 3);
+    }
+    if (algo === 'least') {
+      const min = Math.min(...counts);
+      const cands = counts.map((c, i) => c === min ? i : -1).filter(i => i >= 0);
+      return cands[Math.floor(Math.random() * cands.length)];
+    }
+    if (algo === 'weighted') {
+      // Build expanded pool based on weights
+      const pool = [];
+      weights.forEach((w, i) => { for (let j = 0; j < w; j++) pool.push(i); });
+      const s = pool[wrrIdx % pool.length];
+      wrrIdx++;
+      return s;
+    }
+  }
+
+  // ── Packet animation ──
+  async function animatePacket(srv) {
+    const pkt = document.getElementById('pkt');
+    const dur  = speedMs();
+
+    // Snap to client
+    pkt.style.transition = 'none';
+    pkt.setAttribute('cx', 99);
+    pkt.setAttribute('cy', 100);
+    pkt.setAttribute('opacity', 0);
+
+    await delay(16);
+
+    // Fade in at client
+    pkt.setAttribute('opacity', 1);
+    await delay(16);
+
+    // Move to LB
+    pkt.style.transition = `cx ${dur * 0.45}ms cubic-bezier(.4,0,.2,1), cy ${dur * 0.45}ms cubic-bezier(.4,0,.2,1)`;
+    pkt.setAttribute('cx', 395);
+    pkt.setAttribute('cy', 100);
+    await delay(dur * 0.45 + 40);
+
+    // Flash active line to LB
+    const cl = document.getElementById('cl-line');
+    cl.classList.add('active');
+    await delay(60);
+    cl.classList.remove('active');
+
+    // Move to server
+    const lineId = `ls${srv}-line`;
+    const line   = document.getElementById(lineId);
+    line.classList.add('active');
+
+    pkt.style.transition = `cx ${dur * 0.4}ms cubic-bezier(.4,0,.2,1), cy ${dur * 0.4}ms cubic-bezier(.4,0,.2,1)`;
+    pkt.setAttribute('cx', 628);
+    pkt.setAttribute('cy', srvYCenters[srv]);
+    await delay(dur * 0.4 + 40);
+
+    // Pulse server node
+    const node = document.getElementById(`svgn-${srv}`);
+    node.classList.add('active');
+    setTimeout(() => node.classList.remove('active'), 300);
+
+    line.classList.remove('active');
+
+    // Fade out packet
+    pkt.style.transition = 'opacity 0.15s';
+    pkt.setAttribute('opacity', 0);
+    await delay(180);
+  }
+
+  // ── Update stats & cards ──
+  function updateUI(srv) {
+    total++;
+    counts[srv]++;
+
+    // SVG request counters
+    document.getElementById(`svc${srv}`).textContent = counts[srv];
+
+    // Stat cards
+    document.getElementById('st-total').textContent = total;
+    document.getElementById('st-last').textContent  = `Server ${srvNames[srv]}`;
+
+    const algo = document.getElementById('algo').value;
+    if (algo === 'rr') {
+      document.getElementById('st-next').textContent = srvNames[rrIdx];
+      document.getElementById('st-dist').textContent = 'Sequential';
+    } else if (algo === 'random') {
+      document.getElementById('st-next').textContent = '?';
+      document.getElementById('st-dist').textContent = 'Uniform';
+    } else if (algo === 'least') {
+      const min = Math.min(...counts);
+      document.getElementById('st-next').textContent = counts.map((c,i) => c===min?srvNames[i]:'').filter(Boolean).join('/');
+      document.getElementById('st-dist').textContent = 'By load';
+    } else {
+      const pool = []; weights.forEach((w,i) => { for(let j=0;j<w;j++) pool.push(i); });
+      document.getElementById('st-next').textContent = srvNames[pool[wrrIdx % pool.length]];
+      document.getElementById('st-dist').textContent = '1:1:2';
+    }
+
+    // Server detail cards
+    counts.forEach((c, i) => {
+      const pct  = total > 0 ? Math.round((c / total) * 100) : 0;
+      const bar  = document.getElementById(`bar-${i}`);
+      const card = document.getElementById(`card-${i}`);
+      const sts  = document.getElementById(`sts-${i}`);
+
+      document.getElementById(`req-${i}`).textContent   = c;
+      document.getElementById(`pct-${i}`).textContent   = pct + '%';
+      document.getElementById(`share-${i}`).textContent = total > 0 ? pct + '%' : '—';
+      document.getElementById(`wt-${i}`).textContent    = weights[i] + '×';
+
+      bar.style.width = pct + '%';
+      bar.className   = 'bar-fill' + (pct > 60 ? ' busy' : '') + (pct > 80 ? ' over' : '');
+
+      card.className = 'srv-card' + (i === srv ? ' active' : '') + (pct > 60 ? ' hot' : '') + (pct > 80 ? ' overloaded' : '');
+      sts.className  = 'srv-status ' + (pct > 80 ? 'over' : pct > 60 ? 'busy' : 'ok');
+      sts.textContent = pct > 80 ? 'BUSY' : 'ONLINE';
+
+      // SVG node state
+      const svgNode = document.getElementById(`svgn-${i}`);
+      svgNode.classList.toggle('hot', pct > 50 && i !== srv);
+      svgNode.classList.toggle('overloaded', pct > 70);
+    });
+  }
+
+  function appendLog(srv) {
+    const methods = ['GET','POST','GET','PUT','GET','DELETE','GET'];
+    const paths   = ['/api/users','/api/orders','/health','/api/data','/api/products','/api/session','/static/app.js'];
+    const codes   = [200,200,200,201,200,204,200,304,200];
+    const method  = methods[Math.floor(Math.random()*methods.length)];
+    const path    = paths[Math.floor(Math.random()*paths.length)];
+    const code    = codes[Math.floor(Math.random()*codes.length)];
+    const ms      = 20 + Math.floor(Math.random()*180);
+    const cls     = ['a','b','c'][srv];
+    const tcls    = ['to-a','to-b','to-c'][srv];
+    const id      = ++reqId;
+
+    const row = document.createElement('div');
+    row.className = `log-row ${tcls}`;
+    row.innerHTML = `
+      <span class="log-ts">${ts()}</span>
+      <span class="log-req">#${String(id).padStart(4,'0')} ${method} ${path} → ${code} (${ms}ms)</span>
+      <span class="log-srv ${cls}">→ Server ${srvNames[srv]}</span>`;
+
+    const body = document.getElementById('log-body');
+    body.prepend(row);
+    // Trim log to 80 entries
+    while (body.children.length > 80) body.removeChild(body.lastChild);
+  }
+
+  // ── Main send ──
+  async function sendBurst(n) {
+    if (busy) return;
+    busy = true;
+    for (let i = 0; i < n; i++) {
+      const srv = pickServer();
+      await animatePacket(srv);
+      updateUI(srv);
+      appendLog(srv);
+      if (i < n - 1) await delay(40);
+    }
+    busy = false;
+  }
+
+  // ── Reset ──
+  function resetAll() {
+    counts[0] = counts[1] = counts[2] = 0;
+    rrIdx = 0; wrrIdx = 0; wrrCount = 0; total = 0; reqId = 0;
+    ['svc0','svc1','svc2'].forEach(id => document.getElementById(id).textContent = '0');
+    document.getElementById('st-total').textContent = '0';
+    document.getElementById('st-last').textContent  = '—';
+    document.getElementById('st-dist').textContent  = '—';
+    document.getElementById('st-next').textContent  = 'A';
+    [0,1,2].forEach(i => {
+      document.getElementById(`req-${i}`).textContent   = '0';
+      document.getElementById(`pct-${i}`).textContent   = '0%';
+      document.getElementById(`share-${i}`).textContent = '—';
+      document.getElementById(`bar-${i}`).style.width   = '0%';
+      document.getElementById(`bar-${i}`).className     = 'bar-fill';
+      document.getElementById(`card-${i}`).className    = 'srv-card';
+      document.getElementById(`sts-${i}`).className     = 'srv-status ok';
+      document.getElementById(`sts-${i}`).textContent   = 'ONLINE';
+      document.getElementById(`svgn-${i}`).classList.remove('hot','overloaded');
+    });
+    document.getElementById('log-body').innerHTML = `
+      <div class="log-row" style="border-left-color:var(--muted)">
+        <span class="log-ts">00:00:00</span>
+        <span class="log-req">Reset. Ready to simulate.</span>
+      </div>`;
+  }
+
+  function clearLog() {
+    document.getElementById('log-body').innerHTML = '';
+  }
+
+  // ── Algo descriptions ──
+  const algoDesc = {
+    rr:       '<b>Round Robin</b> — Distributes requests sequentially across all servers. Each server receives an equal share over time regardless of load.',
+    random:   '<b>Random</b> — Each request is routed to a randomly chosen server. Simple and effective for uniform workloads with stateless backends.',
+    least:    '<b>Least Connections</b> — Routes each request to whichever server has the fewest active connections. Ideal for varying request durations.',
+    weighted: '<b>Weighted Round Robin</b> — Like Round Robin, but servers receive proportionally more traffic based on their weight. Server C has weight 2× here.',
+  };
+
+  function onAlgoChange() {
+    const v = document.getElementById('algo').value;
+    document.getElementById('algo-info').innerHTML = algoDesc[v];
+    document.getElementById('lb-algo-label').textContent = {
+      rr:'round-robin', random:'random', least:'least-conn', weighted:'weighted-rr'
+    }[v];
+    rrIdx = 0; wrrIdx = 0; wrrCount = 0;
+  }
+
+  // ── Speed slider ──
+  document.getElementById('speed').addEventListener('input', function() {
+    document.getElementById('speed-lbl').textContent = this.value + '×';
+  });
+
+  // ── Keyboard shortcut ──
+  document.addEventListener('keydown', e => {
+    if (e.code === 'Space' && !busy) { e.preventDefault(); sendBurst(1); }
+    if (e.code === 'KeyR' && !e.metaKey) { e.preventDefault(); resetAll(); }
+  });
+</script>
+</body>
+</html>
